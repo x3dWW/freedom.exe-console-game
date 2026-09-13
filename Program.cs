@@ -14,27 +14,27 @@ namespace freedomexe_Prototype
             Console.WriteLine("Enter your username");
             string playerName = Console.ReadLine();
 
-            int maxRam = 1024;
-            int currentRam = 0;
-            double traceLevel = 0.0;
-            int credits = 5000;
+            Player player = new Player(playerName);
 
-            List<string> exploits = new List<string>();
-            exploits.Add("Ping-Flood");
-            exploits.Add("SQL-Injector");
+            ServerNode[] servers = new ServerNode[]
+            {
+                new ServerNode("Corporate-Vault", 1, 1500),
+                new ServerNode("Bank-Central", 2, 3000),
+                new ServerNode("Government-Mainframe", 3, 7000)
+            };
 
 
             bool isRunning = true;
             Random random = new Random();
 
             Console.WriteLine("Hello, " + playerName);
-            DrawStatus(currentRam, traceLevel, credits, exploits);
+            DrawStatus(player);
 
 
             while (isRunning)
             {
 
-                if (traceLevel >= 100.0 )
+                if (player.TraceLevel >= 100.0 )
                 {
                     Console.WriteLine("[CRITICAL ERROR] TRACE LEVEL REACHED 100%!\n[SYSTEM] Signal localized by countermeasures. Connection severed.");
                     isRunning = false;
@@ -55,25 +55,51 @@ namespace freedomexe_Prototype
                 switch (choice)
                 {
                     case 1:
-                        if (currentRam < 60)
+                        for (int i = 0; i < servers.Length; i++) // will loop through the array and print each value
                         {
-                            Console.WriteLine("[ERROR] Insufficient RAM to initiate connection. Please install a RAM-Booster or free up memory.");
+                            Console.WriteLine($"{i + 1}. {servers[i].ServerName} | Security: {servers[i].SecurityLevel} | Reward: {servers[i].RewardCredits} | Hacked: {servers[i].IsHacked}");
+                        }
+
+                        Console.Write("\n Choose server: ");
+                        int serverIndex = Convert.ToInt32(Console.ReadLine()) - 1;
+
+                        if (serverIndex < 0 || serverIndex >= servers.Length)
+                        {
+                            Console.WriteLine("[ERROR] Invalid server selection.");
+                            break;
+                        }
+                        else if (servers[serverIndex].IsHacked) 
+                        {
+                            Console.WriteLine($"[NOTICE] Node {servers[serverIndex].ServerName} is already breached. System wiped clean.");
+                            Console.WriteLine("[NOTICE] No additional payloads or resources detected on host.");
                             break;
                         }
                         else
                         {
-                            RunHackSequence(random.Next(1, 10), ref credits, ref traceLevel, ref currentRam);
-                        }
-                        break;
+                            ServerNode selectedServer = servers[serverIndex];
 
-                    case 2:
-                        DrawStatus(currentRam, traceLevel, credits, exploits);
+                            if (player.CurrentRam < 60)
+                            {
+                                Console.WriteLine("[ERROR] Insufficient RAM to initiate connection. Please install a RAM-Booster or free up memory.");
+                                break;
+                            }
+                            else
+                            {
+                                RunHackSequence(random.Next(1, 11), player, selectedServer);
+                            }
+                            break;
+                        }
 
                         
+
+                    case 2:
+                        DrawStatus(player);
+
+
                         break;
 
                     case 3:
-                        DarknetMarket(ref credits, ref traceLevel, ref currentRam, exploits);
+                        DarknetMarket(player);
                         break;
 
                     case 4:
@@ -90,52 +116,54 @@ namespace freedomexe_Prototype
 
 
 
-            // Console.ReadKey();
+            Console.ReadKey();
 
         }
-        static void DrawStatus(int currentRam, double traceLevel, int credits, List <string>exploits) 
+        static void DrawStatus(Player player) 
         {
             Console.WriteLine("------------------------");
             Console.WriteLine("STATS:");
-            Console.WriteLine("RAM: " + currentRam);
-            Console.WriteLine("Trace Level: " + traceLevel + "%");
-            Console.WriteLine("Credits: " + credits);
+            Console.WriteLine("RAM: " + player.CurrentRam);
+            Console.WriteLine("Trace Level: " + player.TraceLevel + "%");
+            Console.WriteLine("Credits: " + player.Credits);
             Console.WriteLine("--- INSTALLED EXPLOITS ---");
-            foreach (string exploit in exploits)
+            foreach (string exploit in player.Exploits)
             {
                 Console.WriteLine("- " + exploit);
             }
             Console.WriteLine("------------------------");
         }
 
-        static void RunHackSequence(int targetPort, ref int credits, ref double traceLevel, ref int currentRam) 
+        static void RunHackSequence(int targetPort, Player player, ServerNode node) 
         {
             //bool isGuessed = false;
 
-            
-                Console.WriteLine("[SCANNING] Target node locked: Arasaka_Subnet_01.\n[ICE-BREAKER] Initiating port brute-force sequence...");
+
+            Console.WriteLine($"[SCANNING] Locking onto target node: {node.ServerName}...");
+            //Console.WriteLine(targetPort);
 
 
-                for (int i = 0; i < 3; i++)
-                {
-                    Console.Write("[ATTEMPT " + (i + 1) + "/3] Enter target port (1-10): ");
+            for (int i = 0; i < (4 - node.SecurityLevel); i++)
+            {
+                Console.Write($"[ATTEMPT {i + 1} / { (4 - node.SecurityLevel)}] Enter target port (1-10): ");
                     int answer = Convert.ToInt32(Console.ReadLine());
                     if (answer == targetPort)
                     {
                        // isGuessed = true;
-                        credits += 500;
-                        traceLevel += 5.0;
-                        Console.WriteLine("[ACCESS GRANTED] Port bypassed successfully!\n[REWARD] Data extracted. +500 Credits | Trace +5%.");
+                        player.AddCredits(node.RewardCredits);
+                        player.IncreaseTrace(5.0);
+                        Console.WriteLine($"[ACCESS GRANTED] Port bypassed successfully!\n[REWARD] Data extracted. +{node.RewardCredits} Credits | Trace +5%.");
+                        node.MarkAsHacked();
                         break;
 
                     }
                     else
                     {
-                        if (currentRam >= 20)
+                        if (player.CurrentRam >= 20)
                         {
                             //isGuessed = false;
-                            currentRam -= 20;
-                            traceLevel += 15.0;
+                            player.DecreaceRam(20);
+                            player.IncreaseTrace(15.0);
                             Console.WriteLine("[ACCESS DENIED] Incorrect port!\n[COUNTERMEASURE] ICE defense triggered: -20 RAM | Trace +15%.");
                         }
                         else
@@ -147,7 +175,7 @@ namespace freedomexe_Prototype
 
 
 
-                    if (i == 2)
+                    if (i == (3 - node.SecurityLevel))
                     {
                         Console.WriteLine("[BOOTED] Maximum brute-force attempts reached. Node locked down.");
                     }
@@ -155,7 +183,7 @@ namespace freedomexe_Prototype
                // return isGuessed;
         }
 
-        static void DarknetMarket(ref int credits, ref double traceLevel, ref int currentRam, List<string> exploits) 
+        static void DarknetMarket(Player player) 
         {
             Console.WriteLine("--- BLACK MARKET ---");
             Console.WriteLine("1. VPN-Spoofer (-30% Trace) [400 cr]");
@@ -168,14 +196,10 @@ namespace freedomexe_Prototype
             int marketChoice = Convert.ToInt32(Console.ReadLine());
             if (marketChoice == 1)
             {
-                if (credits >= 400)
+                if (player.Credits >= 400)
                 {
-                    credits -= 400;
-                    traceLevel -= 30.0;
-                    if (traceLevel < 0.0)
-                    {
-                        traceLevel = 0.0;
-                    }
+                    player.SubtractCredits(400);
+                    player.ReduceTrace(30);
                     Console.WriteLine("[SUCCESS] VPN-Spoofer deployed! Trace level reduced by 30%.");
                 }
                 else
@@ -185,17 +209,17 @@ namespace freedomexe_Prototype
             }
             else if (marketChoice == 2)
             {
-                if (credits >= 300)
+                if (player.Credits >= 300)
                 {
-                    if (currentRam + 60 > 1024)
+                    if (player.CurrentRam + 60 > player.MaxRam)
                     {
                         Console.WriteLine("[ERROR] Transaction declined: RAM limit exceeded!");
                     }
                     else
                     {
-                        currentRam += 60;
-                        credits -= 300;
-                        Console.WriteLine("[SUCCESS] RAM-Booster installed! Memory expanded by +50 RAM.");
+                        player.IncreaseRam(60);
+                        player.SubtractCredits(300);
+                        Console.WriteLine("[SUCCESS] RAM-Booster installed! Memory expanded by +60 RAM.");
                     }
                 }
                 else
@@ -205,15 +229,15 @@ namespace freedomexe_Prototype
             }
             else if (marketChoice == 3)
             {
-                if (exploits.Contains("Zero-Day"))
+                if (player.Exploits.Contains("Zero-Day"))
                 {
                     Console.WriteLine("[ERROR] You already own this exploit!");
                 }
-                else if (credits >= 800)
+                else if (player.Credits >= 800)
                 {
-                    credits -= 800;
+                    player.SubtractCredits(800);
                     Console.WriteLine("[SUCCESS] Zero-Day payload purchased! Added to installed exploits.");
-                    exploits.Add("Zero-Day");
+                    player.Exploits.Add("Zero-Day");
                 }
                 else
                 {
